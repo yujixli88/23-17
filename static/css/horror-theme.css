@@ -101,6 +101,26 @@ textarea,
     linear-gradient(180deg, #141115, #0d0c0f);
 }
 
+body.menu-background {
+  background:
+    linear-gradient(145deg, rgba(9, 8, 12, 0.42), rgba(16, 10, 15, 0.56)),
+    url("/static/images/winter-hotel-menu.jpeg") center / cover fixed no-repeat;
+}
+
+body.menu-background .game-window {
+  background: rgba(13, 11, 14, 0.22);
+}
+
+body.menu-background .window-bar,
+body.menu-background .game-topbar {
+  background: rgba(13, 11, 14, 0.58);
+  backdrop-filter: blur(8px);
+}
+
+body.menu-background .game-body {
+  background: transparent;
+}
+
 .scene-title,
 .novel-line,
 .scene-copy,
@@ -437,9 +457,7 @@ textarea:focus-visible {
   align-items: center;
   justify-content: center;
   padding: clamp(18px, 4vw, 42px);
-  background:
-    linear-gradient(180deg, rgba(7, 8, 13, 0.38), rgba(7, 8, 13, 0.7)),
-    url("/static/images/winter-hotel-menu.jpeg") center 54% / cover no-repeat;
+  background: transparent;
   text-align: center;
 }
 
@@ -476,6 +494,7 @@ textarea:focus-visible {
     radial-gradient(ellipse at 50% 0%, rgba(120, 27, 44, 0.24), transparent 58%),
     linear-gradient(155deg, rgba(33, 24, 29, 0.82), rgba(13, 11, 14, 0.88));
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.48), 0 0 48px rgba(96, 20, 35, 0.12);
+  backdrop-filter: blur(12px);
 }
 
 .main-menu-panel h3 {
@@ -627,7 +646,13 @@ textarea:focus-visible {
   width: min(100%, 560px);
   gap: 14px;
   margin: 18px auto 28px;
+  padding: clamp(20px, 4vw, 34px);
+  border: 1px solid rgba(174, 54, 72, 0.55);
+  border-radius: 20px;
+  background: rgba(17, 12, 17, 0.56);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
   text-align: left;
+  backdrop-filter: blur(12px);
 }
 
 .auth-form > label {

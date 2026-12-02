@@ -647,6 +647,7 @@
           updateStatus();
           setScreen(t().account, mode === "register" ? t().signUp : t().signIn, t().authIntro);
           screen.classList.add("auth-screen");
+          document.body.classList.add("menu-background");
 
           const form = document.createElement("form");
           form.className = "auth-form";
@@ -935,6 +936,7 @@
         function setScreen(kicker, heading, description) {
           screen.replaceChildren();
           screen.classList.remove("auth-screen", "menu-screen", "story-screen");
+          document.body.classList.remove("menu-background");
           text(screen, "div", kicker, "scene-kicker");
           text(screen, "h2", heading, "scene-title");
           if (description) text(screen, "p", description, "scene-copy");
@@ -952,6 +954,7 @@
           }
           setScreen(t().caseNumber, t().title, t().menuIntro);
           screen.classList.add("menu-screen");
+          document.body.classList.add("menu-background");
 
           const panel = document.createElement("section");
           panel.className = "main-menu-panel";
