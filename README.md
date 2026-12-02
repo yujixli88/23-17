@@ -33,6 +33,7 @@ game.db
 | [`game.html`](./game.html) | Адаптивная разметка игры для ПК и телефона, панели профиля, настроек и форм авторизации. |
 | [`game.js`](./game.js) | Клиентская логика: главное меню RU/EN, регистрация и вход, музыка, сцены и профиль. |
 | [`static/css/horror-theme.css`](./static/css/horror-theme.css) | Адаптивная красно-чёрная тема и шрифт Underdog для всего интерфейса и диалогов. |
+| [`static/images/winter-hotel-menu.jpeg`](./static/images/winter-hotel-menu.jpeg) | Фоновая иллюстрация главного меню, регистрации и входа. |
 | [`static/js/story-data.js`](./static/js/story-data.js) | Русские и английские диалоги персонажей, перенесённые из `main`. |
 | [`static/audio/gemini_music.mp3`](./static/audio/gemini_music.mp3) | Музыка главного меню. |
 | [`static/audio/the_iron_pendulum.mp3`](./static/audio/the_iron_pendulum.mp3) | Музыка расследования. |
