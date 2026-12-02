@@ -1044,20 +1044,28 @@
       }
 
       .evidence-board {
+        position: relative;
+        isolation: isolate;
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
         gap: 18px;
         padding: 24px;
-        border: 1px solid rgba(198, 145, 105, 0.28);
-        border-radius: 12px;
+        border: 8px solid #4a302a;
+        border-radius: 14px;
         background:
-          radial-gradient(ellipse at 20% 10%, rgba(139, 91, 57, 0.2), transparent 55%),
-          repeating-linear-gradient(7deg, rgba(185, 126, 78, 0.035) 0 2px, transparent 2px 7px),
-          #241a1b;
-        box-shadow: inset 0 0 32px rgba(0, 0, 0, 0.3);
+          linear-gradient(32deg, transparent 49.45%, rgba(151, 48, 57, 0.62) 49.7%, rgba(151, 48, 57, 0.62) 50%, transparent 50.25%),
+          linear-gradient(148deg, transparent 49.55%, rgba(151, 48, 57, 0.5) 49.8%, rgba(151, 48, 57, 0.5) 50.1%, transparent 50.35%),
+          radial-gradient(ellipse at 20% 10%, rgba(191, 132, 76, 0.2), transparent 55%),
+          repeating-linear-gradient(7deg, rgba(185, 126, 78, 0.07) 0 2px, transparent 2px 7px),
+          #503a2e;
+        box-shadow:
+          inset 0 0 0 2px rgba(221, 178, 123, 0.18),
+          inset 0 0 32px rgba(0, 0, 0, 0.25),
+          0 10px 24px rgba(0, 0, 0, 0.28);
       }
 
       .evidence-board .evidence-note {
         position: relative;
+        z-index: 1;
         min-height: 140px;
         padding: 24px 18px 18px;
         border: 0;
@@ -2250,7 +2258,7 @@
       .account-panel { box-shadow: -14px 0 34px rgba(0,0,0,0); }
       .novel-dialogue { animation: none; }
     </style>
-    <link rel="stylesheet" href="/static/css/horror-theme.css?v=9" />
+    <link rel="stylesheet" href="/static/css/horror-theme.css?v=7" />
   </head>
   <body>
     <div class="desktop-shell">
