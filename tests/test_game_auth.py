@@ -327,6 +327,7 @@ class AuthenticationAndProgressTests(unittest.TestCase):
         with sqlite3.connect(auth.DATABASE_PATH) as connection:
             connection.execute("PRAGMA foreign_keys = OFF")
             connection.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        connection.close()
 
         recreated = self.register("legacy-delete@example.com")
         self.assertEqual(recreated.status_code, 200)
@@ -353,7 +354,7 @@ class AuthenticationAndProgressTests(unittest.TestCase):
         self.client.post("/api/auth/logout", headers=self.csrf_headers())
         username_login = self.client.post(
             "/api/auth/login",
-            json={"email": "CaseSolver", "password": "CasePassword42!"},
+            json={"email": "casesolver", "password": "CasePassword42!"},
         )
         self.assertEqual(username_login.status_code, 200)
 
@@ -413,6 +414,21 @@ class AuthenticationAndProgressTests(unittest.TestCase):
         persisted_progress = self.client.get("/api/game").json()["progress"]
         self.assertEqual(persisted_progress["stage"], 2)
         self.assertEqual(persisted_progress["clues"], [0, 1, 2])
+
+        self.client.post("/api/auth/logout", headers=self.csrf_headers())
+        login = self.client.post(
+            "/api/auth/login",
+            json={
+                "email": "detective@example.com",
+                "password": "CasePassword42!",
+            },
+        )
+        self.assertEqual(login.status_code, 200)
+        csrf = {"X-CSRF-Token": login.json()["csrf_token"]}
+        restored_progress = self.client.get("/api/game").json()["progress"]
+        self.assertEqual(restored_progress["stage"], 2)
+        self.assertEqual(restored_progress["clues"], [0, 1, 2])
+        self.assertTrue(restored_progress["completed"])
         self.assertTrue(persisted_progress["completed"])
 
         restarted = self.client.post("/api/game/restart", headers=csrf)

@@ -1,7 +1,6 @@
 import hashlib
 import hmac
 import os
-import sqlite3
 import sys
 import time
 from datetime import datetime
@@ -41,11 +40,8 @@ GAME_STAGES = {
 }
 
 
-def fetch_users(database_path: Path = DATABASE_PATH) -> list[dict]:
-    database_uri = f"{database_path.resolve().as_uri()}?mode=ro"
-    connection = sqlite3.connect(database_uri, uri=True, timeout=5)
-    try:
-        connection.row_factory = sqlite3.Row
+def fetch_users(database_path: Path | None = DATABASE_PATH) -> list[dict]:
+    with database.connect(database_path) as connection:
         rows = connection.execute(
             """
             SELECT users.id, users.username, users.email, users.english_level,
@@ -58,13 +54,10 @@ def fetch_users(database_path: Path = DATABASE_PATH) -> list[dict]:
             """
         ).fetchall()
         return [dict(row) for row in rows]
-    finally:
-        connection.close()
 
 
 def update_user_ban(user_id: int, banned: bool, reason: str = "") -> None:
-    connection = sqlite3.connect(DATABASE_PATH, timeout=5)
-    try:
+    with database.connect(DATABASE_PATH) as connection:
         banned_until = int(time.time()) + 60 * 60 * 24 * 365 * 100 if banned else 0
         connection.execute(
             "UPDATE users SET banned_until = ?, ban_reason = ? WHERE id = ?",
@@ -72,24 +65,17 @@ def update_user_ban(user_id: int, banned: bool, reason: str = "") -> None:
         )
         if banned:
             connection.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
-        connection.commit()
-    finally:
-        connection.close()
 
 
 def reset_user_progress(user_id: int) -> None:
-    connection = sqlite3.connect(DATABASE_PATH, timeout=5)
-    try:
+    with database.connect(DATABASE_PATH) as connection:
         connection.execute(
             "UPDATE game_progress SET stage = 0, clues_json = '[]', completed = 0 WHERE user_id = ?",
             (user_id,),
         )
-        connection.commit()
-    finally:
-        connection.close()
 
 
-def delete_user(user_id: int, database_path: Path = DATABASE_PATH) -> None:
+def delete_user(user_id: int, database_path: Path | None = DATABASE_PATH) -> None:
     """Delete the account and all data linked to it in one transaction."""
     with database.connect(database_path) as connection:
         connection.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
@@ -431,7 +417,7 @@ class UserMonitorApp(QMainWindow):
     def refresh_users(self, show_errors: bool = True) -> None:
         try:
             self.users = fetch_users()
-        except sqlite3.Error as error:
+        except database.DATABASE_ERRORS as error:
             self.users = []
             if self.status_label is not None:
                 self.status_label.setText(

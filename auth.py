@@ -4,12 +4,11 @@ import json
 import os
 import re
 import secrets
-import sqlite3
 import time
 import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator
+from typing import Any, Iterator, Mapping
 
 import database
 from password_utils import verify_password as verify_legacy_password
@@ -42,7 +41,7 @@ SESSION_SECRET = _load_session_secret()
 
 
 @contextmanager
-def connect() -> Iterator[sqlite3.Connection]:
+def connect() -> Iterator[Any]:
     with database.connect(DATABASE_PATH) as connection:
         yield connection
 
@@ -117,7 +116,7 @@ def _hash_password(password: str, salt: bytes) -> bytes:
     )
 
 
-def _user_payload(connection: sqlite3.Connection, user: sqlite3.Row) -> dict:
+def _user_payload(connection: Any, user: Mapping[str, Any]) -> dict:
     profile = connection.execute(
         "SELECT * FROM user_profiles WHERE user_id = ?", (user["id"],)
     ).fetchone()
@@ -171,9 +170,7 @@ def create_user(
             now,
             now,
         ]
-        existing_columns = {
-            row["name"] for row in connection.execute("PRAGMA table_info(users)")
-        }
+        existing_columns = database.table_columns(connection, "users")
         for column, value in (
             ("glitters", 0),
             ("rank_level", "Базовый уровень"),
@@ -183,23 +180,28 @@ def create_user(
                 values.append(value)
         cursor = connection.execute(
             f"INSERT INTO users ({', '.join(columns)}) "
-            f"VALUES ({', '.join('?' for _ in columns)})",
+            f"VALUES ({', '.join('?' for _ in columns)}) RETURNING id",
             values,
         )
-        # A legacy database may contain progress for a previously deleted user
-        # whose numeric id is reused by SQLite for this new account.
+        user_id = cursor.fetchone()["id"]
+        # Clean up child rows left by older SQLite admin deletions that reused
+        # the deleted user's numeric ID.
+        connection.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
         connection.execute(
-            "DELETE FROM game_progress WHERE user_id = ?", (cursor.lastrowid,)
+            "DELETE FROM game_progress WHERE user_id = ?", (user_id,)
         )
         connection.execute(
-            "INSERT INTO game_progress (user_id) VALUES (?)", (cursor.lastrowid,)
+            "DELETE FROM user_profiles WHERE user_id = ?", (user_id,)
+        )
+        connection.execute(
+            "INSERT INTO game_progress (user_id) VALUES (?)", (user_id,)
         )
         connection.execute(
             "INSERT INTO user_profiles (user_id, display_name) VALUES (?, ?)",
-            (cursor.lastrowid, username),
+            (user_id, username),
         )
         user = connection.execute(
-            "SELECT * FROM users WHERE id = ?", (cursor.lastrowid,)
+            "SELECT * FROM users WHERE id = ?", (user_id,)
         ).fetchone()
         return _user_payload(connection, user)
 
@@ -209,7 +211,7 @@ def authenticate_user(identifier: str, password: str) -> dict | None:
     normalized_identifier = normalize_email(identifier)
     with connect() as connection:
         user = connection.execute(
-            "SELECT * FROM users WHERE email = ? OR username = ?",
+            "SELECT * FROM users WHERE LOWER(email) = ? OR LOWER(username) = ?",
             (normalized_identifier, normalized_identifier),
         ).fetchone()
 

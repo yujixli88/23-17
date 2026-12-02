@@ -3,7 +3,6 @@ import binascii
 import hmac
 import os
 import re
-import sqlite3
 import time
 from collections import defaultdict, deque
 from datetime import date
@@ -16,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 import auth
+import database
 from game_logic import accuse, check_challenge_answer, get_challenge, start_game
 from vocabulary import get_vocabulary_exercises, get_vocabulary_games
 
@@ -209,7 +209,7 @@ def register(
         user = auth.create_user(
             username, email, payload.password, english_level
         )
-    except sqlite3.IntegrityError as error:
+    except database.INTEGRITY_ERRORS as error:
         raise HTTPException(
             status_code=409,
             detail={
