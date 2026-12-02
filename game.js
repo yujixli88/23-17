@@ -1592,10 +1592,10 @@
             state.clues.size ? t().journalHint : t().emptyJournal
           );
           const list = document.createElement("div");
-          list.className = "game-list";
+          list.className = "game-list evidence-board";
           state.clues.forEach((index) => {
             const entry = document.createElement("div");
-            entry.className = "game-list-item";
+            entry.className = "game-list-item evidence-note";
             text(entry, "strong", t().areas[index].title);
             text(entry, "p", t().clues[index]);
             list.append(entry);
