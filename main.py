@@ -22,7 +22,10 @@ from vocabulary import get_vocabulary_exercises, get_vocabulary_games
 
 app = FastAPI(title="The Last Chime")
 BASE_DIR = Path(__file__).resolve().parent
-app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+STATIC_DIR = BASE_DIR / "static"
+if not STATIC_DIR.is_dir():
+    STATIC_DIR = BASE_DIR / "data" / "static"
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 SESSION_COOKIE = "last_chime_session"
 LOGIN_WINDOW_SECONDS = 15 * 60
 LOGIN_MAX_ATTEMPTS = 5
