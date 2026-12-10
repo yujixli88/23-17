@@ -682,6 +682,75 @@ textarea:focus-visible {
   text-align: center;
 }
 
+.story-mission-form {
+  width: min(100%, 760px);
+}
+
+.story-mission-question,
+.story-mission-reflection,
+.story-mission-feedback-item {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid rgba(151, 54, 68, 0.42);
+  border-radius: 12px;
+  background: rgba(12, 10, 13, 0.5);
+}
+
+.story-mission-question legend,
+.story-mission-reflection > span,
+.story-mission-feedback-item h3 {
+  padding: 0 4px;
+  color: #f0e5e8;
+  font-weight: 700;
+}
+
+.story-mission-question label,
+.story-mission-reflection {
+  color: #ded4d8;
+}
+
+.story-mission-form select,
+.story-mission-form textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 13px;
+  border: 1px solid rgba(151, 54, 68, 0.52);
+  border-radius: 9px;
+  background: rgba(12, 10, 13, 0.96);
+  color: #f0e9eb;
+  font: inherit;
+}
+
+.story-mission-form textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+.story-mission-case,
+.story-mission-starters {
+  padding: 16px;
+  border-left: 3px solid #a82235;
+  background: rgba(12, 10, 13, 0.58);
+  line-height: 1.65;
+}
+
+.story-mission-hint {
+  color: #b7aeb1;
+}
+
+.story-mission-feedback {
+  display: grid;
+  width: min(100%, 760px);
+  gap: 12px;
+  margin: 18px auto;
+}
+
+.story-mission-feedback-item h3 {
+  margin: 0;
+}
+
 .auth-screen .password-requirements,
 .auth-screen .field-feedback,
 .auth-screen .auth-error {

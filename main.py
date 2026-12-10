@@ -17,7 +17,11 @@ from pydantic import BaseModel, Field
 import auth
 import database
 from game_logic import accuse, check_challenge_answer, get_challenge, start_game
-from vocabulary import get_vocabulary_exercises, get_vocabulary_games
+from vocabulary import (
+    get_vocabulary_exercises,
+    get_vocabulary_games,
+    get_vocabulary_missions,
+)
 
 
 app = FastAPI(title="The Last Chime")
@@ -394,6 +398,9 @@ def get_vocabulary(session: dict = Depends(get_current_session)):
     return {
         "exercises": get_vocabulary_exercises(),
         "games": get_vocabulary_games(),
+        "missions": get_vocabulary_missions(
+            session["user"]["english_level"]
+        ),
     }
 
 

@@ -142,6 +142,25 @@
             backToGame: "Back to investigation",
             vocabularyError: "Could not load the vocabulary practice.",
             loginRateLimited: "Too many login attempts. Wait a little and try again.",
+            storyCrimeIntro: "Тело найдено, и первые улики указывают в разные стороны. Прежде чем расследование продолжится, определите преступления, связанные с делом.",
+            storyWordIntro: "Улики собраны, но для каждого допроса нужно понимать язык расследования. Повторите названия ролей, выражения и улики перед встречей с гостями.",
+            storyMysteryIntro: "Последние улики на столе. Внимательно изучите кражу картины, отделите факты от догадок и решите, что действительно можно доказать.",
+            missionProgress: (current, total) => `Задание ${current} из ${total}`,
+            missionCheck: "Проверить ответы",
+            missionNext: "Следующее задание",
+            missionContinue: "Вернуться к расследованию",
+            missionComplete: "Материалы дела изучены",
+            missionRecap: (score, total) => `Правильных ответов: ${score} из ${total}.`,
+            missionChoose: "Выберите ответ",
+            missionWrite: "Введите ответ на английском",
+            missionExplain: "Объясните свой выбор на английском",
+            missionYourAnswer: "Ваш ответ",
+            missionExpected: "Возможный ответ",
+            missionCorrect: "Верно",
+            missionIncorrect: "Проверьте ответ",
+            missionReflectionDone: "Ответ для этого задания записан. Единственного правильного ответа нет.",
+            missionCheckFailed: "Не удалось загрузить сюжетное задание.",
+            missionRetry: "Попробовать снова",
             emptyClues: "Начните расследование, чтобы собирать улики.",
             signIn: "Войти",
             signUp: "Создать аккаунт",
@@ -336,6 +355,25 @@
             showAnswer: "Show answer key",
             backToGame: "Back to investigation",
             vocabularyError: "Could not load the vocabulary practice.",
+            storyCrimeIntro: "The body has been found, and the first clues are beginning to point in different directions. Before the investigation moves forward, identify the crimes connected to the case.",
+            storyWordIntro: "The evidence is collected, but every interview depends on understanding the language of the investigation. Review the people, phrases and clues before questioning the guests.",
+            storyMysteryIntro: "The final pieces of evidence are on the table. Examine the gallery theft carefully, separate facts from assumptions, and decide what the evidence can really prove.",
+            missionProgress: (current, total) => `Activity ${current} of ${total}`,
+            missionCheck: "Check answers",
+            missionNext: "Next activity",
+            missionContinue: "Return to the investigation",
+            missionComplete: "Case notes complete",
+            missionRecap: (score, total) => `Correct choices: ${score} of ${total}.`,
+            missionChoose: "Choose an answer",
+            missionWrite: "Write your answer in English",
+            missionExplain: "Explain your choice in English",
+            missionYourAnswer: "Your answer",
+            missionExpected: "Possible answer",
+            missionCorrect: "Correct",
+            missionIncorrect: "Review this answer",
+            missionReflectionDone: "Your response is recorded for this activity. There is no single correct answer.",
+            missionCheckFailed: "Could not load this story activity.",
+            missionRetry: "Try again",
             emptyClues: "Start the investigation to collect clues.",
             loginRateLimited: "Too many login attempts. Wait a little and try again.",
             signIn: "Sign in",
@@ -1524,6 +1562,234 @@
           }
         }
 
+        function storyMissionKey(missionId) {
+          return `last-chime:story-mission:${state.user.id}:${missionId}`;
+        }
+
+        function isStoryMissionComplete(missionId) {
+          return localStorage.getItem(storyMissionKey(missionId)) === "complete";
+        }
+
+        function requireStoryMission(missionId, onComplete) {
+          if (!state.user) return false;
+          if (isStoryMissionComplete(missionId)) return false;
+          void showStoryMission(missionId, onComplete);
+          return true;
+        }
+
+        async function showStoryMission(missionId, onComplete) {
+          try {
+            const response = await apiFetch("/api/game/vocabulary");
+            if (response.status === 401) {
+              state.csrfToken = "";
+              showAuth("login", t().csrfError);
+              return;
+            }
+            if (!response.ok) {
+              throw new Error(`Could not load story mission: ${response.status}`);
+            }
+            const result = await response.json();
+            const mission = result.missions.find((item) => item.id === missionId);
+            if (!mission) throw new Error(`Story mission not found: ${missionId}`);
+
+            let score = 0;
+            let total = 0;
+
+            function renderActivity(activityIndex) {
+              const activity = mission.activities[activityIndex];
+              setScreen(
+                mission.title,
+                activity.title,
+                `${t().missionProgress(activityIndex + 1, mission.activities.length)} · ${activity.instruction}`
+              );
+              addNovelDialogue(
+                t().detective,
+                "🕵️",
+                [{
+                  speaker: t().detective,
+                  portrait: "🕵️",
+                  line: activityIndex === 0
+                    ? t()[mission.intro_key]
+                    : activity.instruction,
+                }],
+                "study"
+              );
+
+              const form = document.createElement("form");
+              form.className = "story-mission-form auth-form";
+              if (activity.story) {
+                text(form, "p", activity.story, "story-mission-case");
+              }
+              if (activity.sentence_starters) {
+                const starters = document.createElement("ul");
+                starters.className = "story-mission-starters";
+                activity.sentence_starters.forEach((starter) => text(starters, "li", starter));
+                form.append(starters);
+              }
+
+              (activity.items || []).forEach((item, index) => {
+                const question = document.createElement("fieldset");
+                question.className = "story-mission-question";
+                text(question, "legend", `${index + 1}. ${item.prompt}`);
+                if (item.options) {
+                  const label = text(question, "label", t().missionChoose);
+                  const select = document.createElement("select");
+                  select.name = `answer-${index}`;
+                  select.required = true;
+                  const emptyOption = document.createElement("option");
+                  emptyOption.value = "";
+                  emptyOption.textContent = t().missionChoose;
+                  select.append(emptyOption);
+                  item.options.forEach((option) => {
+                    const optionNode = document.createElement("option");
+                    optionNode.value = option;
+                    optionNode.textContent = option;
+                    select.append(optionNode);
+                  });
+                  label.append(select);
+                  if (item.hint) text(question, "small", `Hint: ${item.hint}`, "story-mission-hint");
+                } else {
+                  const label = text(question, "label", t().missionWrite);
+                  const answer = document.createElement("textarea");
+                  answer.name = `answer-${index}`;
+                  answer.required = true;
+                  answer.minLength = 5;
+                  answer.maxLength = 1200;
+                  label.append(answer);
+                }
+                if (item.explanation) {
+                  const explanationLabel = text(question, "label", t().missionExplain);
+                  const explanation = document.createElement("textarea");
+                  explanation.name = `explanation-${index}`;
+                  explanation.required = true;
+                  explanation.minLength = 5;
+                  explanation.maxLength = 600;
+                  explanationLabel.append(explanation);
+                }
+                question.classList.add("story-mission-question");
+                form.append(question);
+              });
+
+              (activity.reflection_prompts || []).forEach((prompt, index) => {
+                const question = document.createElement("label");
+                question.className = "story-mission-reflection";
+                text(question, "span", prompt.prompt);
+                const answer = document.createElement("textarea");
+                answer.name = `reflection-${index}`;
+                answer.required = true;
+                answer.minLength = 5;
+                answer.maxLength = 1200;
+                question.append(answer);
+                if (prompt.hint) text(question, "small", `Hint: ${prompt.hint}`, "story-mission-hint");
+                form.append(question);
+              });
+
+              const submit = text(form, "button", t().missionCheck, "start-button");
+              submit.type = "submit";
+              form.addEventListener("submit", (event) => {
+                event.preventDefault();
+                const responses = [];
+                (activity.items || []).forEach((item, index) => {
+                  const answerField = form.querySelector(`[name="answer-${index}"]`);
+                  const answer = answerField.value.trim();
+                  const explanationField = form.querySelector(`[name="explanation-${index}"]`);
+                  let correct = null;
+                  if (item.options) {
+                    total += 1;
+                    correct = answer.toLowerCase() === item.answer.toLowerCase();
+                    if (correct) score += 1;
+                  }
+                  responses.push({
+                    prompt: item.prompt,
+                    answer,
+                    correct,
+                    expected: item.answer,
+                    explanation: explanationField ? explanationField.value.trim() : "",
+                    modelExplanation: item.explanation,
+                    sample: item.sample_answer,
+                  });
+                });
+                (activity.reflection_prompts || []).forEach((prompt, index) => {
+                  responses.push({
+                    prompt: prompt.prompt,
+                    answer: form.querySelector(`[name="reflection-${index}"]`).value.trim(),
+                    sample: "",
+                  });
+                });
+                renderActivityFeedback(activityIndex, activity, responses);
+              });
+              screen.append(form);
+            }
+
+            function renderActivityFeedback(activityIndex, activity, responses) {
+              setScreen(
+                mission.title,
+                activity.title,
+                total ? t().missionRecap(score, total) : t().missionReflectionDone
+              );
+              const feedback = document.createElement("section");
+              feedback.className = "story-mission-feedback";
+              responses.forEach((response) => {
+                const item = document.createElement("article");
+                item.className = "story-mission-feedback-item";
+                text(item, "h3", response.prompt);
+                if (response.correct !== null) {
+                  text(
+                    item,
+                    "p",
+                    response.correct
+                      ? t().missionCorrect
+                      : `${t().missionIncorrect}: ${response.expected}`,
+                    `game-result${response.correct ? "" : " wrong"}`
+                  );
+                } else {
+                  text(item, "p", `${t().missionYourAnswer}: ${response.answer}`);
+                }
+                if (response.explanation) {
+                  text(item, "p", `${t().missionYourAnswer}: ${response.explanation}`);
+                }
+                if (response.modelExplanation) {
+                  text(item, "p", `${t().missionExpected}: ${response.modelExplanation}`);
+                }
+                if (response.sample) {
+                  text(item, "p", `${t().missionExpected}: ${response.sample}`);
+                }
+                feedback.append(item);
+              });
+              screen.append(feedback);
+              const next = button(
+                screen,
+                activityIndex + 1 < mission.activities.length
+                  ? t().missionNext
+                  : t().missionContinue,
+                "story-mission-next"
+              );
+              next.className = "start-button";
+              next.addEventListener("click", () => {
+                if (activityIndex + 1 < mission.activities.length) {
+                  renderActivity(activityIndex + 1);
+                } else {
+                  localStorage.setItem(storyMissionKey(mission.id), "complete");
+                  onComplete();
+                }
+              });
+            }
+
+            renderActivity(0);
+          } catch (error) {
+            setScreen(t().connectionError, t().missionCheckFailed, error.message);
+            const retry = button(
+              screen,
+              t().missionRetry,
+              "story-mission-retry",
+              missionId
+            );
+            retry.className = "start-button";
+            retry.addEventListener("click", () => showStoryMission(missionId, onComplete));
+            console.error(error);
+          }
+        }
+
         function renderStudyMap() {
           const map = document.createElement("section");
           map.className = "study-map";
@@ -1554,6 +1820,7 @@
         }
 
         function showScene() {
+          if (requireStoryMission("crime-quiz", showScene)) return;
           setScreen(t().room, t().inspectRoom, "");
           renderStudyMap();
           const sceneChoices = t().areas
@@ -1573,6 +1840,8 @@
 
         function showSuspects() {
           if (!state.started) return showLanding();
+          if (requireStoryMission("crime-quiz", showSuspects)) return;
+          if (state.stage >= 2 && requireStoryMission("word-detective", showSuspects)) return;
           setScreen(t().guests, t().chooseGuest, t().guestHint);
           const list = document.createElement("div");
           list.className = "game-list";
@@ -1648,6 +1917,8 @@
         }
 
         function showInterview(index) {
+          if (requireStoryMission("crime-quiz", () => showInterview(index))) return;
+          if (state.stage >= 2 && requireStoryMission("word-detective", () => showInterview(index))) return;
           const suspect = state.game.suspects[index];
           const details = t().suspects[suspect.id];
           setScreen(t().interview, details.name, details.role);
@@ -1761,6 +2032,9 @@
             button(screen, t().backToScene, "view", "scene");
             return;
           }
+          if (requireStoryMission("crime-quiz", () => accuse(suspectId))) return;
+          if (requireStoryMission("word-detective", () => accuse(suspectId))) return;
+          if (requireStoryMission("mini-mystery", () => accuse(suspectId))) return;
 
           setScreen(t().revealed, t().checking, "");
           try {
@@ -1843,6 +2117,9 @@
               const progress = await response.json();
               state.stage = progress.stage;
               state.clues = new Set(progress.clues);
+              ["crime-quiz", "word-detective", "mini-mystery"].forEach((missionId) => {
+                localStorage.removeItem(storyMissionKey(missionId));
+              });
               state.started = true;
               state.view = "scene";
               setMusicTrack("game");
