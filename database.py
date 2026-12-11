@@ -139,6 +139,17 @@ def _initialize_postgres() -> None:
             )
             """,
             """
+            CREATE TABLE IF NOT EXISTS password_reset_tokens (
+                user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                token_hash TEXT NOT NULL,
+                expires_at BIGINT NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                last_sent_at BIGINT NOT NULL,
+                window_started_at BIGINT NOT NULL,
+                request_count INTEGER NOT NULL DEFAULT 1
+            )
+            """,
+            """
             CREATE TABLE IF NOT EXISTS game_progress (
                 user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
                 stage INTEGER NOT NULL DEFAULT 0,
@@ -202,6 +213,15 @@ def _initialize_sqlite(database_path: Path | None = None) -> None:
                 user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                 csrf_token TEXT NOT NULL,
                 expires_at INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS password_reset_tokens (
+                user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                token_hash TEXT NOT NULL,
+                expires_at INTEGER NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                last_sent_at INTEGER NOT NULL,
+                window_started_at INTEGER NOT NULL,
+                request_count INTEGER NOT NULL DEFAULT 1
             );
             CREATE TABLE IF NOT EXISTS game_progress (
                 user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,

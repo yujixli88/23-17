@@ -34,6 +34,82 @@
           throw new Error("The Russian and English story files must load before the game.");
         }
 
+        const characterPortraitFiles = {
+          arden: "/static/images/arden.png",
+          detective: "/static/images/detective.png",
+          may: "/static/images/may.png",
+          thomas: "/static/images/thomas.png",
+          eliza: {
+            before: "/static/images/eliza-1.png",
+            after: "/static/images/eliza-2.png",
+          },
+          sophia: {
+            before: "/static/images/sophia-1.png",
+            after: "/static/images/sophia-2.png",
+          },
+        };
+
+        function characterPortraitPath(characterId, afterTimeJump = false) {
+          const portrait = characterPortraitFiles[characterId];
+          return typeof portrait === "string"
+            ? portrait
+            : portrait
+              ? portrait[afterTimeJump ? "after" : "before"]
+              : "";
+        }
+
+        function storyEntryPortrait(entry, line, storyIndex, language) {
+          const speaker = entry.speaker.trim().toLocaleLowerCase(language);
+          const normalizedLine = line.toLocaleLowerCase(language);
+          const speakerCharacters = {
+            detective: "detective",
+            "детектив": "detective",
+            arden: "arden",
+            "арден": "arden",
+            eliza: "eliza",
+            "элиза": "eliza",
+            sophia: "sophia",
+            "софия": "sophia",
+            may: "may",
+            "мэй": "may",
+            thomas: "thomas",
+            "томас": "thomas",
+          };
+          let characterId = speakerCharacters[speaker];
+
+          if (!characterId && /^(?:arden announces:|арден объявляет:)/iu.test(line.trim())) {
+            characterId = "arden";
+          }
+          if (!characterId && /^(?:1\.\s*)?(?:eliza arden|элиза арден)\b/iu.test(line.trim())) {
+            characterId = "eliza";
+          }
+          if (!characterId && /^(?:3\.\s*)?(?:sophia lange|софия ланге)\b/iu.test(line.trim())) {
+            characterId = "sophia";
+          }
+          if (!characterId && /^(?:4\.\s*)?(?:thomas reed|томас рид)\b/iu.test(line.trim())) {
+            characterId = "thomas";
+          }
+          if (!characterId && /^(?:5\.\s*)?(?:may hall|мэй холл)\b/iu.test(line.trim())) {
+            characterId = "may";
+          }
+          if (!characterId && /^(?:2\.\s*)?(?:mark vale|марк вейл)\b/iu.test(line.trim())) {
+            characterId = "mark";
+          }
+          if (!characterId && normalizedLine.includes("arden announces:")) {
+            characterId = "arden";
+          }
+          if (!characterId) return "";
+
+          const timeJumpMarker = language === "ru"
+            ? "После последнего звонка через три месяца"
+            : "By morning, the storm had eased somewhat.";
+          const timeJumpIndex = storySources[language].findIndex(
+            (storyEntry) => storyEntry.text.includes(timeJumpMarker)
+          );
+          const afterTimeJump = timeJumpIndex >= 0 && storyIndex >= timeJumpIndex;
+          return characterPortraitPath(characterId, afterTimeJump);
+        }
+
         function storySegment(language, startMarker, endMarker = startMarker) {
           const story = storySources[language];
           const start = story.findIndex((entry) => entry.text.includes(startMarker));
@@ -47,7 +123,7 @@
           }
 
           const seenLines = new Set();
-          return story.slice(start, end + 1).flatMap((entry) => {
+          return story.slice(start, end + 1).flatMap((entry, offset) => {
             const line = entry.text.replace(/^[\s\uFE0E\uFE0F]+/u, "").trim();
             const normalizedLine = line.replace(/\s+/gu, " ").toLocaleLowerCase(language);
             if (!line || seenLines.has(normalizedLine)) return [];
@@ -58,18 +134,9 @@
             const speaker = isNarrator
               ? language === "en" ? "Narrator" : "Рассказчик"
               : sourceSpeaker;
-            const portraits = {
-              "Detective": "🕵️", "Детектив": "🕵️",
-              "Eliza": "👩🏻", "Элиза": "👩🏻",
-              "Sophia": "👩🏼", "София": "👩🏼",
-              "May": "👩🏽", "Мэй": "👩🏽",
-              "Thomas": "🧑🏻", "Томас": "🧑🏻",
-              "Mark": "🧔🏻", "Марк": "🧔🏻",
-              "Arden": "🧔🏻", "Арден": "🧔🏻",
-            };
             return [{
               speaker,
-              portrait: portraits[speaker] || "🌨️",
+              portrait: storyEntryPortrait(entry, line, start + offset, language) || "🌨️",
               line,
             }];
           });
@@ -178,6 +245,23 @@
             passwordPersonalWarning: "Совет: не включайте имя пользователя или часть email до @.",
             loginButton: "Войти",
             registerButton: "Зарегистрироваться",
+            forgotPassword: "Забыли пароль?",
+            resetPasswordTitle: "Восстановление пароля",
+            resetPasswordIntro: "Укажите email аккаунта — отправим на него код подтверждения.",
+            resetCode: "Код подтверждения",
+            resetNewPassword: "Новый пароль",
+            resetConfirmPassword: "Повторите новый пароль",
+            resetSendCode: "Отправить код",
+            resetCodeSent: "Если аккаунт с таким email существует, код отправлен. Проверьте почту и папку «Спам».",
+            resetSubmit: "Сохранить новый пароль",
+            resetSuccess: "Пароль изменён. Теперь войдите с новым паролем.",
+            resetBackToLogin: "Вернуться ко входу",
+            resetPasswordMismatch: "Пароли не совпадают.",
+            resetInvalidCode: "Код неверный или устарел. Запросите новый код.",
+            resetWeakPassword: "Пароль должен содержать 10–128 символов: строчную и заглавную буквы, цифру и специальный символ.",
+            resetRateLimit: "Слишком много запросов. Попробуйте позже.",
+            resetSetupError: "Отправка почты ещё не настроена на сервере. Настройте SMTP-переменные.",
+            resetDeliveryError: "Не удалось отправить письмо. Попробуйте позже.",
             registrationRateLimited: "Слишком много попыток регистрации. Подождите немного и попробуйте снова.",
             switchRegister: "Нет аккаунта? Зарегистрируйтесь",
             switchLogin: "Уже есть аккаунт? Войдите",
@@ -258,6 +342,7 @@
             rightSummary: "София призналась в первом ударе, Мэй — в смертельном, а Томас — в инсценировке побега. Элиза оказалась дочерью Софии.",
             restart: "Начать заново",
             continueInvestigation: "Продолжить расследование",
+            retryAfterWrongAccusation: "Пройти заново",
             connectionError: "Ошибка связи",
             connectionErrorTitle: "Не удалось проверить обвинение",
             connectionErrorText: "Проверьте, запущен ли сервер, и попробуйте снова.",
@@ -392,6 +477,23 @@
             passwordPersonalWarning: "Tip: do not include your username or the part of your email before @.",
             loginButton: "Sign in",
             registerButton: "Create account",
+            forgotPassword: "Forgot password?",
+            resetPasswordTitle: "Reset password",
+            resetPasswordIntro: "Enter the email address on your account and we will send a verification code.",
+            resetCode: "Verification code",
+            resetNewPassword: "New password",
+            resetConfirmPassword: "Confirm new password",
+            resetSendCode: "Send code",
+            resetCodeSent: "If an account exists for this email, a code has been sent. Check your inbox and spam folder.",
+            resetSubmit: "Save new password",
+            resetSuccess: "Your password has been changed. Sign in with your new password.",
+            resetBackToLogin: "Back to sign in",
+            resetPasswordMismatch: "The passwords do not match.",
+            resetInvalidCode: "The code is incorrect or expired. Request a new code.",
+            resetWeakPassword: "Use 10–128 characters with a lowercase letter, an uppercase letter, a number, and a special character.",
+            resetRateLimit: "Too many requests. Try again later.",
+            resetSetupError: "Email delivery is not configured on the server yet. Configure the SMTP environment variables.",
+            resetDeliveryError: "The email could not be sent. Try again later.",
             registrationRateLimited: "Too many registration attempts. Wait a little and try again.",
             switchRegister: "New here? Create an account",
             switchLogin: "Already have an account? Sign in",
@@ -472,6 +574,7 @@
             rightSummary: "Sophia admitted the first blow, May the fatal one, and Thomas the staged escape. Eliza was Sophia's daughter.",
             restart: "Play again",
             continueInvestigation: "Continue investigation",
+            retryAfterWrongAccusation: "Play the investigation again",
             connectionError: "Connection error",
             connectionErrorTitle: "Could not check your accusation",
             connectionErrorText: "Check that the game server is running, then try again.",
@@ -725,6 +828,19 @@
           passwordInput.autocomplete = mode === "register" ? "new-password" : "current-password";
           passwordInput.minLength = mode === "register" ? 10 : 1;
           passwordInput.maxLength = 128;
+          if (mode === "login") {
+            const forgotPassword = text(
+              passwordInput.parentElement,
+              "button",
+              t().forgotPassword,
+              "forgot-password-link"
+            );
+            forgotPassword.type = "button";
+            forgotPassword.addEventListener("click", () => {
+              const identifier = emailInput.value.trim();
+              showPasswordReset(identifier.includes("@") ? identifier : "");
+            });
+          }
 
           let checkPassword = () => true;
           if (mode === "register") {
@@ -890,6 +1006,168 @@
             input.required = required;
             label.append(input);
             parent.append(label);
+            return input;
+          }
+        }
+
+        function showPasswordReset(email = "", step = "request", notice = "") {
+          setScreen(t().account, t().resetPasswordTitle, t().resetPasswordIntro);
+          screen.classList.add("auth-screen");
+          document.body.classList.add("menu-background");
+
+          const form = document.createElement("form");
+          form.className = "auth-form";
+          const emailLabel = document.createElement("label");
+          emailLabel.append(document.createTextNode(t().email));
+          const emailInput = document.createElement("input");
+          emailInput.name = "email";
+          emailInput.type = "email";
+          emailInput.autocomplete = "email";
+          emailInput.maxLength = 254;
+          emailInput.required = true;
+          emailInput.value = email;
+          emailInput.readOnly = step === "confirm";
+          emailLabel.append(emailInput);
+          form.append(emailLabel);
+
+          const feedback = text(form, "p", notice, "field-feedback");
+          feedback.setAttribute("role", "status");
+          const error = text(form, "p", "", "auth-error");
+          error.setAttribute("role", "alert");
+          let submit;
+          if (step === "confirm") {
+            const codeLabel = document.createElement("label");
+            codeLabel.append(document.createTextNode(t().resetCode));
+            const codeInput = document.createElement("input");
+            codeInput.name = "code";
+            codeInput.type = "text";
+            codeInput.inputMode = "numeric";
+            codeInput.pattern = "\\d{6}";
+            codeInput.minLength = 6;
+            codeInput.maxLength = 6;
+            codeInput.autocomplete = "one-time-code";
+            codeInput.required = true;
+            codeLabel.append(codeInput);
+            form.insertBefore(codeLabel, feedback);
+
+            const passwordInput = resetPasswordField(t().resetNewPassword);
+            const confirmationInput = resetPasswordField(t().resetConfirmPassword);
+            submit = text(form, "button", t().resetSubmit, "start-button");
+            submit.type = "submit";
+            form.addEventListener("submit", async (event) => {
+              event.preventDefault();
+              error.textContent = "";
+              const password = passwordInput.value;
+              if (password !== confirmationInput.value) {
+                error.textContent = t().resetPasswordMismatch;
+                return;
+              }
+              const strongPassword = [...password].length >= 10
+                && [...password].length <= 128
+                && new TextEncoder().encode(password).length <= 72
+                && /\p{Ll}/u.test(password)
+                && /\p{Lu}/u.test(password)
+                && /\p{Nd}/u.test(password)
+                && /[\p{P}\p{S}]/u.test(password);
+              if (!strongPassword) {
+                error.textContent = t().resetWeakPassword;
+                return;
+              }
+              submit.disabled = true;
+              try {
+                const response = await fetch("/api/auth/password-reset/confirm", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    email: emailInput.value.trim(),
+                    code: codeInput.value.trim(),
+                    password,
+                    password_confirmation: confirmationInput.value,
+                  }),
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                  const code = result.detail && result.detail.code;
+                  error.textContent = code === "invalid_or_expired_reset_code"
+                    || code === "invalid_reset_code"
+                    ? t().resetInvalidCode
+                    : code === "weak_password"
+                      ? t().resetWeakPassword
+                      : code === "password_confirmation_mismatch"
+                        ? t().resetPasswordMismatch
+                        : t().authFailed;
+                  return;
+                }
+                setScreen(t().account, t().resetPasswordTitle, t().resetSuccess);
+                screen.classList.add("auth-screen");
+                const backToLogin = button(
+                  screen,
+                  t().resetBackToLogin,
+                  "password-reset-login"
+                );
+                backToLogin.className = "start-button";
+              } catch (requestError) {
+                error.textContent = t().authFailed;
+                console.error(requestError);
+              } finally {
+                submit.disabled = false;
+              }
+            });
+          } else {
+            submit = text(form, "button", t().resetSendCode, "start-button");
+            submit.type = "submit";
+            form.addEventListener("submit", async (event) => {
+              event.preventDefault();
+              submit.disabled = true;
+              error.textContent = "";
+              try {
+                const response = await fetch("/api/auth/password-reset/request", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ email: emailInput.value.trim() }),
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                  const code = result.detail && result.detail.code;
+                  error.textContent = code === "email_delivery_not_configured"
+                    ? t().resetSetupError
+                    : code === "password_reset_rate_limited"
+                      ? t().resetRateLimit
+                      : code === "password_reset_email_failed"
+                        ? t().resetDeliveryError
+                        : t().authFailed;
+                  return;
+                }
+                showPasswordReset(
+                  emailInput.value.trim(),
+                  "confirm",
+                  t().resetCodeSent
+                );
+              } catch (requestError) {
+                error.textContent = t().authFailed;
+                console.error(requestError);
+              } finally {
+                submit.disabled = false;
+              }
+            });
+          }
+
+          const backToLogin = text(form, "button", t().resetBackToLogin, "action-button");
+          backToLogin.type = "button";
+          backToLogin.addEventListener("click", () => showAuth("login"));
+          screen.append(form);
+
+          function resetPasswordField(labelText) {
+            const label = document.createElement("label");
+            label.append(document.createTextNode(labelText));
+            const input = document.createElement("input");
+            input.type = "password";
+            input.autocomplete = "new-password";
+            input.minLength = 10;
+            input.maxLength = 128;
+            input.required = true;
+            label.append(input);
+            form.insertBefore(label, submit);
             return input;
           }
         }
@@ -1098,7 +1376,6 @@
           panel.className = "novel-dialogue";
           panel.setAttribute("aria-label", `${speaker} — ${t().dialogueLabel}`);
           const image = text(panel, "div", portrait, "novel-portrait");
-          image.setAttribute("aria-hidden", "true");
           const copyPanel = document.createElement("div");
           copyPanel.className = "novel-dialogue-copy";
           const speakerNode = text(copyPanel, "h3", speaker, "novel-speaker");
@@ -1132,7 +1409,18 @@
             const entry = sequence[sequenceIndex];
             speakerNode.textContent = entry.speaker;
             lineNode.textContent = entry.line;
-            image.textContent = entry.portrait || portrait;
+            image.replaceChildren();
+            if (entry.portrait && entry.portrait.startsWith("/static/images/")) {
+              const portraitImage = document.createElement("img");
+              portraitImage.src = entry.portrait;
+              portraitImage.alt = entry.speaker;
+              portraitImage.className = "novel-portrait-image";
+              image.removeAttribute("aria-hidden");
+              image.append(portraitImage);
+            } else {
+              image.textContent = entry.portrait || portrait;
+              image.setAttribute("aria-hidden", "true");
+            }
             nextButton.hidden = sequenceIndex === sequence.length - 1;
             if (sequenceIndex === sequence.length - 1 && choices.length) {
               renderChoices();
@@ -1848,10 +2136,21 @@
           state.game.suspects.forEach((suspect, index) => {
             const details = t().suspects[suspect.id];
             const row = document.createElement("div");
-            row.className = "game-list-item";
-            text(row, "strong", `${details.name} · ${details.role}`);
-            text(row, "p", details.alibi);
-            button(row, t().talk, "interview", index);
+            row.className = "game-list-item suspect-row";
+            const portraitPath = characterPortraitPath(suspect.id);
+            if (portraitPath) {
+              const portrait = document.createElement("img");
+              portrait.className = "suspect-card-portrait";
+              portrait.src = portraitPath;
+              portrait.alt = "";
+              row.append(portrait);
+            }
+            const detailsPanel = document.createElement("div");
+            detailsPanel.className = "suspect-card-details";
+            text(detailsPanel, "strong", `${details.name} · ${details.role}`);
+            text(detailsPanel, "p", details.alibi);
+            button(detailsPanel, t().talk, "interview", index);
+            row.append(detailsPanel);
             list.append(row);
           });
           screen.append(list);
@@ -2063,6 +2362,8 @@
               restart.disabled = !state.game;
             } else {
               button(screen, t().continueInvestigation, "view", "suspects");
+              const retry = button(screen, t().retryAfterWrongAccusation, "restart");
+              retry.className = "start-button";
             }
           } catch (error) {
             setScreen(t().connectionError, t().connectionErrorTitle, t().connectionErrorText);
@@ -2074,7 +2375,9 @@
           const target = event.target.closest("button[data-action]");
           if (!target) return;
           const { action, value } = target.dataset;
-          if (action === "menu-sign-in") {
+          if (action === "password-reset-login") {
+            showAuth("login");
+          } else if (action === "menu-sign-in") {
             showAuth("login");
           } else if (action === "menu-register") {
             showAuth("register");

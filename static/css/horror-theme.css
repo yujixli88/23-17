@@ -265,6 +265,33 @@ textarea:focus-visible {
     linear-gradient(155deg, #302328, #121114 72%);
 }
 
+.novel-portrait-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.suspect-row {
+  display: grid;
+  grid-template-columns: minmax(78px, 112px) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+
+.suspect-card-portrait {
+  display: block;
+  width: 100%;
+  height: 168px;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.suspect-card-details {
+  min-width: 0;
+}
+
 .scene-visual {
   border-color: rgba(157, 59, 73, 0.48);
   background:
@@ -682,6 +709,25 @@ textarea:focus-visible {
   text-align: center;
 }
 
+.forgot-password-link {
+  justify-self: end;
+  min-height: auto;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: #e26876;
+  box-shadow: none;
+  font-size: 0.88rem;
+  text-align: right;
+}
+
+.forgot-password-link:hover:not(:disabled) {
+  border: 0;
+  background: transparent;
+  color: #ff9aa5;
+  text-decoration: underline;
+}
+
 .story-mission-form {
   width: min(100%, 760px);
 }
@@ -793,6 +839,15 @@ textarea:focus-visible {
 
   .menu-spider {
     right: 38px;
+  }
+
+  .suspect-row {
+    grid-template-columns: minmax(64px, 86px) minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .suspect-card-portrait {
+    height: 132px;
   }
 }
 

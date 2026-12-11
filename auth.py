@@ -251,6 +251,135 @@ def authenticate_user(identifier: str, password: str) -> dict | None:
         return _user_payload(connection, user)
 
 
+def _password_reset_digest(user_id: int, code: str) -> str:
+    message = f"password-reset:{user_id}:{code}".encode("utf-8")
+    return hmac.new(SESSION_SECRET, message, hashlib.sha256).hexdigest()
+
+
+def create_password_reset(email: str, code: str) -> tuple[str, bool] | None:
+    """Create a short-lived reset code, returning its delivery email if allowed."""
+    normalized_email = normalize_email(email)
+    if not valid_email(normalized_email):
+        return None
+
+    now = int(time.time())
+    with connect() as connection:
+        user = connection.execute(
+            "SELECT id, email FROM users WHERE LOWER(email) = ?",
+            (normalized_email,),
+        ).fetchone()
+        if not user:
+            return None
+
+        previous = connection.execute(
+            "SELECT last_sent_at, window_started_at, request_count "
+            "FROM password_reset_tokens WHERE user_id = ?",
+            (user["id"],),
+        ).fetchone()
+        if previous:
+            if now - previous["last_sent_at"] < 60:
+                return user["email"], False
+            if now - previous["window_started_at"] < 60 * 60:
+                if previous["request_count"] >= 5:
+                    return user["email"], False
+                window_started_at = previous["window_started_at"]
+                request_count = previous["request_count"] + 1
+            else:
+                window_started_at = now
+                request_count = 1
+        else:
+            window_started_at = now
+            request_count = 1
+
+        connection.execute(
+            """
+            INSERT INTO password_reset_tokens (
+                user_id, token_hash, expires_at, attempts, last_sent_at,
+                window_started_at, request_count
+            )
+            VALUES (?, ?, ?, 0, ?, ?, ?)
+            ON CONFLICT (user_id) DO UPDATE SET
+                token_hash = excluded.token_hash,
+                expires_at = excluded.expires_at,
+                attempts = 0,
+                last_sent_at = excluded.last_sent_at,
+                window_started_at = excluded.window_started_at,
+                request_count = excluded.request_count
+            """,
+            (
+                user["id"],
+                _password_reset_digest(user["id"], code),
+                now + 10 * 60,
+                now,
+                window_started_at,
+                request_count,
+            ),
+        )
+        return user["email"], True
+
+
+def invalidate_password_reset(email: str) -> None:
+    normalized_email = normalize_email(email)
+    with connect() as connection:
+        connection.execute(
+            """
+            DELETE FROM password_reset_tokens
+            WHERE user_id = (SELECT id FROM users WHERE LOWER(email) = ?)
+            """,
+            (normalized_email,),
+        )
+
+
+def reset_password(email: str, code: str, password: str) -> bool:
+    """Verify one reset code and atomically replace the password and sessions."""
+    normalized_email = normalize_email(email)
+    if not valid_password(password):
+        raise ValueError("password")
+
+    now = int(time.time())
+    with connect() as connection:
+        row = connection.execute(
+            """
+            SELECT users.id, password_reset_tokens.token_hash,
+                   password_reset_tokens.expires_at, password_reset_tokens.attempts
+            FROM users
+            JOIN password_reset_tokens ON password_reset_tokens.user_id = users.id
+            WHERE LOWER(users.email) = ?
+            """,
+            (normalized_email,),
+        ).fetchone()
+        if not row or row["expires_at"] <= now or row["attempts"] >= 5:
+            return False
+
+        expected = row["token_hash"]
+        supplied = _password_reset_digest(row["id"], code)
+        if not hmac.compare_digest(expected, supplied):
+            connection.execute(
+                "UPDATE password_reset_tokens SET attempts = attempts + 1 "
+                "WHERE user_id = ?",
+                (row["id"],),
+            )
+            return False
+
+        salt = secrets.token_bytes(16)
+        password_hash = _hash_password(password, salt).hex()
+        connection.execute(
+            """
+            UPDATE users
+            SET password_salt = ?, password_hash = ?, hashed_password = ''
+            WHERE id = ?
+            """,
+            (salt.hex(), password_hash, row["id"]),
+        )
+        connection.execute(
+            "DELETE FROM sessions WHERE user_id = ?", (row["id"],)
+        )
+        connection.execute(
+            "DELETE FROM password_reset_tokens WHERE user_id = ?", (row["id"],)
+        )
+        return True
+
+
 def is_user_banned(user_id: int) -> bool:
     with connect() as connection:
         row = connection.execute(

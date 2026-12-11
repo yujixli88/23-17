@@ -3,9 +3,13 @@ import binascii
 import hmac
 import os
 import re
+import secrets
+import smtplib
+import ssl
 import time
 from collections import defaultdict, deque
 from datetime import date
+from email.message import EmailMessage
 from pathlib import Path
 from typing import Literal
 
@@ -35,6 +39,7 @@ LOGIN_WINDOW_SECONDS = 15 * 60
 LOGIN_MAX_ATTEMPTS = 5
 REGISTRATION_MAX_ATTEMPTS = 5
 login_attempts = defaultdict(deque)
+password_reset_attempts = defaultdict(deque)
 
 
 class RegisterPayload(BaseModel):
@@ -47,6 +52,17 @@ class RegisterPayload(BaseModel):
 class LoginPayload(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=128)
+
+
+class PasswordResetRequestPayload(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+
+
+class PasswordResetPayload(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    code: str = Field(min_length=6, max_length=6)
+    password: str = Field(min_length=10, max_length=128)
+    password_confirmation: str = Field(min_length=10, max_length=128)
 
 
 class AnswerPayload(BaseModel):
@@ -143,6 +159,73 @@ def enforce_registration_limit(request: Request) -> None:
             headers={"Retry-After": str(retry_after)},
         )
     attempts.append(now)
+
+
+def password_reset_mail_settings() -> dict:
+    required = {
+        "host": os.environ.get("GAME_SMTP_HOST", "").strip(),
+        "username": os.environ.get("GAME_SMTP_USERNAME", "").strip(),
+        "password": os.environ.get("GAME_SMTP_PASSWORD", ""),
+        "sender": os.environ.get("GAME_SMTP_FROM", "").strip(),
+    }
+    if not all(required.values()):
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "email_delivery_not_configured",
+                "message": "Password reset email is not configured on the server.",
+            },
+        )
+    try:
+        port = int(os.environ.get("GAME_SMTP_PORT", "587"))
+    except ValueError as error:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "email_delivery_not_configured",
+                "message": "Password reset email settings are invalid.",
+            },
+        ) from error
+    if not 1 <= port <= 65535:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "email_delivery_not_configured",
+                "message": "Password reset email settings are invalid.",
+            },
+        )
+    return {
+        **required,
+        "port": port,
+        "use_ssl": os.environ.get("GAME_SMTP_USE_SSL", "").casefold()
+        in {"1", "true", "yes"} or port == 465,
+    }
+
+
+def send_password_reset_email(email: str, code: str, settings: dict) -> None:
+    message = EmailMessage()
+    message["Subject"] = "Password reset code"
+    message["From"] = settings["sender"]
+    message["To"] = email
+    message.set_content(
+        "Use this code to reset your account password: "
+        f"{code}\n\nThe code expires in 10 minutes. "
+        "If you did not request a password reset, ignore this email."
+    )
+    context = ssl.create_default_context()
+    if settings["use_ssl"]:
+        with smtplib.SMTP_SSL(
+            settings["host"], settings["port"], timeout=15, context=context
+        ) as server:
+            server.login(settings["username"], settings["password"])
+            server.send_message(message)
+        return
+    with smtplib.SMTP(settings["host"], settings["port"], timeout=15) as server:
+        server.ehlo()
+        server.starttls(context=context)
+        server.ehlo()
+        server.login(settings["username"], settings["password"])
+        server.send_message(message)
 
 
 @app.get("/", include_in_schema=False)
@@ -250,6 +333,91 @@ def login(payload: LoginPayload, request: Request, response: Response):
     cookie_value, csrf_token = auth.create_session(user["id"])
     set_session_cookie(response, cookie_value, request)
     return {"authenticated": True, "user": user, "csrf_token": csrf_token}
+
+
+@app.post("/api/auth/password-reset/request")
+def request_password_reset(
+    payload: PasswordResetRequestPayload,
+    request: Request,
+):
+    settings = password_reset_mail_settings()
+    client_ip = request.client.host if request.client else "unknown"
+    attempts = password_reset_attempts[client_ip]
+    now = time.monotonic()
+    while attempts and now - attempts[0] >= 60 * 60:
+        attempts.popleft()
+    if len(attempts) >= 5:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "code": "password_reset_rate_limited",
+                "message": "Too many password reset requests. Try again later.",
+            },
+            headers={"Retry-After": str(max(1, int(60 * 60 - (now - attempts[0]))))},
+        )
+    attempts.append(now)
+
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    reset = auth.create_password_reset(payload.email, code)
+    if reset and reset[1]:
+        try:
+            send_password_reset_email(reset[0], code, settings)
+        except (OSError, smtplib.SMTPException) as error:
+            auth.invalidate_password_reset(reset[0])
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "code": "password_reset_email_failed",
+                    "message": "Could not send the reset email. Try again later.",
+                },
+            ) from error
+    return {
+        "message": "If an account exists for this email, a reset code will be sent."
+    }
+
+
+@app.post("/api/auth/password-reset/confirm")
+def confirm_password_reset(payload: PasswordResetPayload):
+    if not re.fullmatch(r"\d{6}", payload.code):
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "invalid_reset_code",
+                "message": "Enter the six-digit reset code.",
+            },
+        )
+    if payload.password != payload.password_confirmation:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "password_confirmation_mismatch",
+                "message": "The passwords do not match.",
+            },
+        )
+    try:
+        changed = auth.reset_password(payload.email, payload.code, payload.password)
+    except ValueError as error:
+        if str(error) != "password":
+            raise
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "weak_password",
+                "message": (
+                    "Use 10-128 characters with a lowercase letter, an uppercase "
+                    "letter, a number, and a symbol."
+                ),
+            },
+        ) from error
+    if not changed:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "invalid_or_expired_reset_code",
+                "message": "The code is incorrect or expired. Request a new code.",
+            },
+        )
+    return {"password_reset": True}
 
 
 @app.get("/api/auth/me")
